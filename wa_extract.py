@@ -1,5 +1,7 @@
+import argparse
 import os
 import re
+import sys
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -124,3 +126,30 @@ def extract(zip_path, out_dir):
                 (out_dir / out_name).write_bytes(src.read())
             count += 1
     return count
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Extract media from a WhatsApp 'Export chat' zip, "
+        "renamed by message timestamp."
+    )
+    parser.add_argument("zip_path", help="Path to the WhatsApp export .zip")
+    parser.add_argument(
+        "-o", "--output", default="media",
+        help="Output folder (default: ./media)",
+    )
+    args = parser.parse_args(argv)
+    try:
+        count = extract(args.zip_path, args.output)
+    except zipfile.BadZipFile:
+        print(f"error: {args.zip_path} is not a valid zip file", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"Copied {count} files to {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

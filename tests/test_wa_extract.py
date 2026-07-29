@@ -108,3 +108,25 @@ def test_extract_unreferenced_media_keeps_original_name(tmp_path):
 
     assert count == 1
     assert (out / "STICKER.webp").read_bytes() == b"sticker"
+
+
+def test_main_end_to_end(tmp_path, capsys):
+    transcript = "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
+    zbuf = _make_zip({"_chat.txt": transcript, "IMG-1.jpg": b"x"})
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    rc = wa_extract.main([str(zpath), "-o", str(out)])
+
+    assert rc == 0
+    assert (out / "2024-03-15_142033.jpg").exists()
+    captured = capsys.readouterr()
+    assert "Copied 1" in captured.out
+
+
+def test_main_bad_zip_returns_nonzero(tmp_path, capsys):
+    bad = tmp_path / "bad.zip"
+    bad.write_bytes(b"not a zip")
+    rc = wa_extract.main([str(bad), "-o", str(tmp_path / "out")])
+    assert rc != 0
