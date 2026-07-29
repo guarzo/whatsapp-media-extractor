@@ -1,4 +1,7 @@
 from datetime import datetime
+import io
+import zipfile
+from pathlib import Path
 import wa_extract
 
 
@@ -58,3 +61,50 @@ def test_target_name_fallback_original_when_no_timestamp():
     taken = set()
     name = wa_extract.target_name("sub/dir/PHOTO.png", None, taken)
     assert name == "PHOTO.png"
+
+
+def _make_zip(entries):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    buf.seek(0)
+    return buf
+
+
+def test_extract_renames_and_skips_nonmedia(tmp_path):
+    transcript = (
+        "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
+        "[16/03/2024, 09:05:10] Bob: VID-2.mp4 (file attached)\n"
+    )
+    zbuf = _make_zip({
+        "_chat.txt": transcript,
+        "IMG-1.jpg": b"fake-image-bytes",
+        "VID-2.mp4": b"fake-video-bytes",
+        "contacts.vcf": b"ignore me",
+    })
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    count = wa_extract.extract(zpath, out)
+
+    assert count == 2
+    names = sorted(p.name for p in out.iterdir())
+    assert names == ["2024-03-15_142033.jpg", "2024-03-16_090510.mp4"]
+    assert (out / "2024-03-15_142033.jpg").read_bytes() == b"fake-image-bytes"
+
+
+def test_extract_unreferenced_media_keeps_original_name(tmp_path):
+    zbuf = _make_zip({
+        "_chat.txt": "[15/03/2024, 14:20:33] Alice: hi (no media)\n",
+        "STICKER.webp": b"sticker",
+    })
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    count = wa_extract.extract(zpath, out)
+
+    assert count == 1
+    assert (out / "STICKER.webp").read_bytes() == b"sticker"

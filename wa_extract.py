@@ -1,6 +1,8 @@
 import os
 import re
+import zipfile
 from datetime import datetime
+from pathlib import Path
 
 MEDIA_EXTS = {
     ".jpg", ".jpeg", ".png", ".webp", ".gif",
@@ -95,3 +97,30 @@ def target_name(original, ts, taken):
         i += 1
     taken.add(candidate)
     return candidate
+
+
+def extract(zip_path, out_dir):
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    taken = set()
+    count = 0
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        txt_name = next((n for n in names if n.lower().endswith(".txt")), None)
+        if txt_name is not None:
+            text = zf.read(txt_name).decode("utf-8", errors="replace")
+            order = detect_date_order(text)
+            ts_map = parse_transcript(text, order)
+        else:
+            ts_map = {}
+        for name in names:
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in MEDIA_EXTS:
+                continue
+            basename = os.path.basename(name)
+            ts = ts_map.get(basename)
+            out_name = target_name(name, ts, taken)
+            with zf.open(name) as src:
+                (out_dir / out_name).write_bytes(src.read())
+            count += 1
+    return count
