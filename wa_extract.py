@@ -44,6 +44,25 @@ def _parse_datetime(m, order):
     return datetime(year, month, day, hour, minute, second)
 
 
+def detect_date_order(text):
+    saw_first_gt12 = False
+    saw_second_gt12 = False
+    for line in text.splitlines():
+        lm = _LINE_RE.match(line)
+        if not lm:
+            continue
+        d1, d2 = int(lm["d1"]), int(lm["d2"])
+        if d1 > 12:
+            saw_first_gt12 = True
+        if d2 > 12:
+            saw_second_gt12 = True
+    if saw_first_gt12:
+        return "dmy"
+    if saw_second_gt12:
+        return "mdy"
+    return "dmy"
+
+
 def parse_transcript(text, order="dmy"):
     mapping = {}
     for line in text.splitlines():
