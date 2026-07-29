@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import datetime
 
@@ -78,3 +79,19 @@ def parse_transcript(text, order="dmy"):
         except ValueError:
             continue
     return mapping
+
+
+def target_name(original, ts, taken):
+    ext = os.path.splitext(original)[1].lower()
+    if ts is not None:
+        stem = ts.strftime("%Y-%m-%d_%H%M%S")
+    else:
+        base = os.path.basename(original)
+        stem, ext = os.path.splitext(base)
+    candidate = f"{stem}{ext}"
+    i = 2
+    while candidate in taken:
+        candidate = f"{stem}_{i}{ext}"
+        i += 1
+    taken.add(candidate)
+    return candidate
