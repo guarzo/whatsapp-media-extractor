@@ -1,0 +1,61 @@
+import re
+from datetime import datetime
+
+MEDIA_EXTS = {
+    ".jpg", ".jpeg", ".png", ".webp", ".gif",
+    ".mp4", ".3gp", ".mov",
+    ".opus", ".m4a", ".mp3", ".aac", ".amr",
+}
+
+# Matches: optional leading [ , date, sep, time (with optional seconds and AM/PM)
+# e.g. "[15/03/2024, 14:20:33]" or "3/15/24, 2:20:33 PM"
+_LINE_RE = re.compile(
+    r"^\[?\s*"
+    r"(?P<d1>\d{1,2})[/.-](?P<d2>\d{1,2})[/.-](?P<year>\d{2,4})"
+    r"[,\s]+"
+    r"(?P<hour>\d{1,2}):(?P<minute>\d{2})(?::(?P<second>\d{2}))?"
+    r"\s*(?P<ampm>[APap][Mm])?"
+    r"\]?"
+)
+
+# WhatsApp attachment markers across locales/OSes:
+#   "FILENAME (file attached)"  and  "<attached: FILENAME>"
+_ATTACH_RE = re.compile(
+    r"(?:<attached:\s*(?P<f1>[^>]+?)\s*>)"
+    r"|(?:(?P<f2>[^\s:][^:]*?\.[A-Za-z0-9]+)\s*\((?:file attached|attached)\))"
+)
+
+
+def _parse_datetime(m, order):
+    d1, d2 = int(m["d1"]), int(m["d2"])
+    day, month = (d1, d2) if order == "dmy" else (d2, d1)
+    year = int(m["year"])
+    if year < 100:
+        year += 2000
+    hour, minute = int(m["hour"]), int(m["minute"])
+    second = int(m["second"]) if m["second"] else 0
+    ampm = m["ampm"]
+    if ampm:
+        ampm = ampm.lower()
+        if ampm == "pm" and hour != 12:
+            hour += 12
+        elif ampm == "am" and hour == 12:
+            hour = 0
+    return datetime(year, month, day, hour, minute, second)
+
+
+def parse_transcript(text, order="dmy"):
+    mapping = {}
+    for line in text.splitlines():
+        lm = _LINE_RE.match(line)
+        if not lm:
+            continue
+        am = _ATTACH_RE.search(line)
+        if not am:
+            continue
+        filename = (am["f1"] or am["f2"]).strip()
+        try:
+            mapping[filename] = _parse_datetime(lm, order)
+        except ValueError:
+            continue
+    return mapping
