@@ -130,6 +130,35 @@ def test_extract_unreferenced_media_keeps_original_name(tmp_path):
     assert (out / "STICKER.webp").read_bytes() == b"sticker"
 
 
+def test_extract_sets_file_mtime_to_message_timestamp(tmp_path):
+    transcript = "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
+    zbuf = _make_zip({"_chat.txt": transcript, "IMG-1.jpg": b"image"})
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    wa_extract.extract(zpath, out)
+
+    dest = out / "2024-03-15_142033.jpg"
+    expected = datetime(2024, 3, 15, 14, 20, 33).timestamp()
+    assert dest.stat().st_mtime == expected
+
+
+def test_extract_no_preserve_time_leaves_mtime_alone(tmp_path):
+    transcript = "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
+    zbuf = _make_zip({"_chat.txt": transcript, "IMG-1.jpg": b"image"})
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    wa_extract.extract(zpath, out, preserve_time=False)
+
+    dest = out / "2024-03-15_142033.jpg"
+    message_epoch = datetime(2024, 3, 15, 14, 20, 33).timestamp()
+    # mtime should be "now" (extraction time), not the old message time
+    assert dest.stat().st_mtime > message_epoch
+
+
 def test_extract_images_only_skips_video_and_audio(tmp_path):
     transcript = (
         "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
