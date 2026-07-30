@@ -12,6 +12,10 @@ MEDIA_EXTS = {
     ".opus", ".m4a", ".mp3", ".aac", ".amr",
 }
 
+# Still-image subset of MEDIA_EXTS, used when --images-only is passed.
+# Includes .webp because WhatsApp stickers are webp images.
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+
 # Matches: optional leading [ , date, sep, time (with optional seconds and AM/PM)
 # e.g. "[15/03/2024, 14:20:33]" or "3/15/24, 2:20:33 PM"
 _LINE_RE = re.compile(
@@ -115,9 +119,10 @@ def target_name(original, ts, taken):
     return candidate
 
 
-def extract(zip_path, out_dir):
+def extract(zip_path, out_dir, images_only=False):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    wanted_exts = IMAGE_EXTS if images_only else MEDIA_EXTS
     taken = set()
     count = 0
     with zipfile.ZipFile(zip_path) as zf:
@@ -131,7 +136,7 @@ def extract(zip_path, out_dir):
             ts_map = {}
         for name in names:
             ext = os.path.splitext(name)[1].lower()
-            if ext not in MEDIA_EXTS:
+            if ext not in wanted_exts:
                 continue
             basename = os.path.basename(name)
             ts = ts_map.get(basename)
@@ -152,9 +157,13 @@ def main(argv=None):
         "-o", "--output", default="media",
         help="Output folder (default: ./media)",
     )
+    parser.add_argument(
+        "--images-only", action="store_true",
+        help="Copy still images only (jpg/png/webp/gif), skipping video and audio",
+    )
     args = parser.parse_args(argv)
     try:
-        count = extract(args.zip_path, args.output)
+        count = extract(args.zip_path, args.output, images_only=args.images_only)
     except zipfile.BadZipFile:
         print(f"error: {args.zip_path} is not a valid zip file", file=sys.stderr)
         return 1

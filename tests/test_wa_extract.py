@@ -130,6 +130,52 @@ def test_extract_unreferenced_media_keeps_original_name(tmp_path):
     assert (out / "STICKER.webp").read_bytes() == b"sticker"
 
 
+def test_extract_images_only_skips_video_and_audio(tmp_path):
+    transcript = (
+        "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
+        "[16/03/2024, 09:05:10] Bob: VID-2.mp4 (file attached)\n"
+        "[16/03/2024, 09:06:00] Bob: AUD-3.opus (file attached)\n"
+    )
+    zbuf = _make_zip({
+        "_chat.txt": transcript,
+        "IMG-1.jpg": b"image",
+        "STICKER.webp": b"sticker",
+        "VID-2.mp4": b"video",
+        "AUD-3.opus": b"audio",
+    })
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    count = wa_extract.extract(zpath, out, images_only=True)
+
+    assert count == 2
+    names = sorted(p.name for p in out.iterdir())
+    assert names == ["2024-03-15_142033.jpg", "STICKER.webp"]
+
+
+def test_main_images_only_flag(tmp_path, capsys):
+    transcript = (
+        "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
+        "[16/03/2024, 09:05:10] Bob: VID-2.mp4 (file attached)\n"
+    )
+    zbuf = _make_zip({
+        "_chat.txt": transcript,
+        "IMG-1.jpg": b"image",
+        "VID-2.mp4": b"video",
+    })
+    zpath = tmp_path / "chat.zip"
+    zpath.write_bytes(zbuf.read())
+    out = tmp_path / "out"
+
+    rc = wa_extract.main([str(zpath), "-o", str(out), "--images-only"])
+
+    assert rc == 0
+    names = sorted(p.name for p in out.iterdir())
+    assert names == ["2024-03-15_142033.jpg"]
+    assert "Copied 1" in capsys.readouterr().out
+
+
 def test_main_end_to_end(tmp_path, capsys):
     transcript = "[15/03/2024, 14:20:33] Alice: IMG-1.jpg (file attached)\n"
     zbuf = _make_zip({"_chat.txt": transcript, "IMG-1.jpg": b"x"})
