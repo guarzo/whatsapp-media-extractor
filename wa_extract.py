@@ -119,7 +119,7 @@ def target_name(original, ts, taken):
     return candidate
 
 
-def extract(zip_path, out_dir, images_only=False):
+def extract(zip_path, out_dir, images_only=False, preserve_time=True):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     wanted_exts = IMAGE_EXTS if images_only else MEDIA_EXTS
@@ -141,8 +141,15 @@ def extract(zip_path, out_dir, images_only=False):
             basename = os.path.basename(name)
             ts = ts_map.get(basename)
             out_name = target_name(name, ts, taken)
+            dest = out_dir / out_name
             with zf.open(name) as src:
-                (out_dir / out_name).write_bytes(src.read())
+                dest.write_bytes(src.read())
+            # Set the file's modification/access time to the message timestamp
+            # so it sorts and displays by real date. Only possible for files we
+            # matched to a transcript timestamp; unmatched files keep "now".
+            if preserve_time and ts is not None:
+                epoch = ts.timestamp()
+                os.utime(dest, (epoch, epoch))
             count += 1
     return count
 
@@ -161,9 +168,18 @@ def main(argv=None):
         "--images-only", action="store_true",
         help="Copy still images only (jpg/png/webp/gif), skipping video and audio",
     )
+    parser.add_argument(
+        "--no-preserve-time", dest="preserve_time", action="store_false",
+        help="Do not set output file dates to the message timestamp "
+        "(leave them at extraction time)",
+    )
     args = parser.parse_args(argv)
     try:
-        count = extract(args.zip_path, args.output, images_only=args.images_only)
+        count = extract(
+            args.zip_path, args.output,
+            images_only=args.images_only,
+            preserve_time=args.preserve_time,
+        )
     except zipfile.BadZipFile:
         print(f"error: {args.zip_path} is not a valid zip file", file=sys.stderr)
         return 1
