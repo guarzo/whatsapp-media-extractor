@@ -41,6 +41,26 @@ def test_detect_date_order_ambiguous_defaults_dmy():
     assert wa_extract.detect_date_order(text) == "dmy"
 
 
+def test_parse_transcript_ios_lrm_marks():
+    # iOS "Export chat" prefixes lines and the <attached:> filename with
+    # invisible bidi marks (U+200E LRM shown here as ‎).
+    text = (
+        "‎[15/03/2024, 14:20:33] Alice: "
+        "‎<attached: 00000042-PHOTO-2024-03-15-14-20-33.jpg>\n"
+    )
+    result = wa_extract.parse_transcript(text, order="dmy")
+    assert result == {
+        "00000042-PHOTO-2024-03-15-14-20-33.jpg": datetime(2024, 3, 15, 14, 20, 33),
+    }
+    # filename key must be clean of any embedded bidi marks
+    assert all("‎" not in k and "‏" not in k for k in result)
+
+
+def test_detect_date_order_ios_lrm_prefix():
+    text = "‎[15/03/2024, 14:20:33] Alice: ‎<attached: a.jpg>\n"
+    assert wa_extract.detect_date_order(text) == "dmy"
+
+
 def test_target_name_timestamped():
     taken = set()
     name = wa_extract.target_name("IMG-1.JPG", datetime(2024, 3, 15, 14, 20, 33), taken)

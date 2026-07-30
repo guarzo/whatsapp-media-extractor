@@ -30,6 +30,18 @@ _ATTACH_RE = re.compile(
     r"|(?:(?P<f2>[^\s:][^:]*?\.[A-Za-z0-9]+)\s*\((?:file attached|attached)\))"
 )
 
+# iOS "Export chat" transcripts prefix lines (and the <attached:> filename)
+# with invisible Unicode bidi/directional marks: LRM/RLM and the bidi
+# embedding/override/isolate controls. These are formatting-only and never
+# part of a real timestamp or filename, so they're safe to strip entirely.
+_BIDI_MARKS_RE = re.compile(
+    "[‎‏‪-‮⁦-⁩]"
+)
+
+
+def _strip_bidi_marks(text):
+    return _BIDI_MARKS_RE.sub("", text)
+
 
 def _parse_datetime(m, order):
     d1, d2 = int(m["d1"]), int(m["d2"])
@@ -50,6 +62,7 @@ def _parse_datetime(m, order):
 
 
 def detect_date_order(text):
+    text = _strip_bidi_marks(text)
     saw_first_gt12 = False
     saw_second_gt12 = False
     for line in text.splitlines():
@@ -69,6 +82,7 @@ def detect_date_order(text):
 
 
 def parse_transcript(text, order="dmy"):
+    text = _strip_bidi_marks(text)
     mapping = {}
     for line in text.splitlines():
         lm = _LINE_RE.match(line)
