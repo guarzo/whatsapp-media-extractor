@@ -13,6 +13,7 @@ You'll get a `.zip`. Transfer it to your computer.
 
 - `chat.zip` — the WhatsApp export archive (read in place).
 - `-o/--output` — destination folder (default `./media`).
+- `--images-only` — copy still images only (jpg/png/webp/gif), skipping video and audio.
 
 Media is copied out renamed by message timestamp, e.g.
 `2024-03-15_142033.jpg`. Files WhatsApp couldn't match to a timestamp keep
